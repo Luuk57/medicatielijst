@@ -672,6 +672,18 @@
 
       <div class="export-card">
         <div>
+          <h3>7. Direct Opslaan in Google Spreadsheet</h3>
+          <p id="gsheetStatusText">Gekoppeld met je Google Apps Script Web App.</p>
+        </div>
+        <div class="export-btns">
+          <button class="btn btn-primary btn-sm" onclick="syncToGoogleSheet()">☁️ Nu naar Sheet sturen</button>
+          <button class="btn btn-secondary btn-sm" onclick="pullFromGoogleSheet()">⬇️ Ophalen uit Sheet</button>
+          <button class="btn btn-secondary btn-sm" onclick="openGsheetModal()">⚙️ Koppelen</button>
+        </div>
+      </div>
+
+      <div class="export-card">
+        <div>
           <h3>6. Backup & Herstel (JSON)</h3>
           <p>Maak een volledige reservekopie van al je instellingen en logboeken om over te zetten naar een andere tablet of telefoon.</p>
         </div>
@@ -904,8 +916,7 @@
     state.dailyChecks = {};
     state.currentDayKey = getMedDayKey();
     saveState(state);
-    ensureGsheetConfig();
-  renderAll();
+    renderAll();
     showToast('Dagformulier opgeslagen en gereset.');
   }
 
@@ -1013,8 +1024,7 @@
     if (!med) return;
     med.status = med.status === 'Actief' ? 'Niet actief' : 'Actief';
     saveState(state);
-    ensureGsheetConfig();
-  renderAll();
+    renderAll();
     showToast(`${med.name}: ${med.status}`);
   }
 
@@ -1155,8 +1165,7 @@
     }
     saveState(state);
     closeMedModal();
-    ensureGsheetConfig();
-  renderAll();
+    renderAll();
     showToast('Medicijn opgeslagen!');
     if (state.gsheet && state.gsheet.autoSync) syncToGoogleSheet(true);
   }
@@ -1169,8 +1178,7 @@
     delete state.dailyChecks[id];
     saveState(state);
     closeMedModal();
-    ensureGsheetConfig();
-  renderAll();
+    renderAll();
     showToast('Medicijn verwijderd.');
   }
 
@@ -1384,8 +1392,7 @@
         if (parsed && Array.isArray(parsed.meds)) {
           state = parsed;
           saveState(state);
-          ensureGsheetConfig();
-  renderAll();
+          renderAll();
           showToast('Backup succesvol hersteld!');
         } else {
           alert('Ongeldig backupbestand.');
@@ -1589,8 +1596,7 @@ function doGet() {
         const now = new Date();
         state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         saveState(state);
-        ensureGsheetConfig();
-  renderAll();
+        renderAll();
         updateGsheetStatusUI();
         showToast('Medicijnenlijst opgehaald uit Google Sheet!');
       } else {
@@ -1623,7 +1629,6 @@ function doGet() {
 
   // Controleer elke minuut of het 06:00 uur is geweest
   setInterval(renderDailyForm, 60000);
-  ensureGsheetConfig();
   renderAll();
 </script>
 </body>
