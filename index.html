@@ -904,7 +904,8 @@
     state.dailyChecks = {};
     state.currentDayKey = getMedDayKey();
     saveState(state);
-    renderAll();
+    ensureGsheetConfig();
+  renderAll();
     showToast('Dagformulier opgeslagen en gereset.');
   }
 
@@ -1012,7 +1013,8 @@
     if (!med) return;
     med.status = med.status === 'Actief' ? 'Niet actief' : 'Actief';
     saveState(state);
-    renderAll();
+    ensureGsheetConfig();
+  renderAll();
     showToast(`${med.name}: ${med.status}`);
   }
 
@@ -1153,7 +1155,8 @@
     }
     saveState(state);
     closeMedModal();
-    renderAll();
+    ensureGsheetConfig();
+  renderAll();
     showToast('Medicijn opgeslagen!');
     if (state.gsheet && state.gsheet.autoSync) syncToGoogleSheet(true);
   }
@@ -1166,7 +1169,8 @@
     delete state.dailyChecks[id];
     saveState(state);
     closeMedModal();
-    renderAll();
+    ensureGsheetConfig();
+  renderAll();
     showToast('Medicijn verwijderd.');
   }
 
@@ -1380,7 +1384,8 @@
         if (parsed && Array.isArray(parsed.meds)) {
           state = parsed;
           saveState(state);
-          renderAll();
+          ensureGsheetConfig();
+  renderAll();
           showToast('Backup succesvol hersteld!');
         } else {
           alert('Ongeldig backupbestand.');
@@ -1423,9 +1428,14 @@
 
 
   // ================= GOOGLE SHEETS KOPPELING =================
+  const DEFAULT_GSHEET_URL = "https://script.google.com/macros/s/AKfycbzF926KWwZL5CoUp0qmo4SvZt2KNvmLLUcT5QiNoADjjuYN1Ru_WpBg0ZAKI-AykNlNFg/exec";
   function ensureGsheetConfig() {
     if (!state.gsheet) {
-      state.gsheet = { url: '', autoSync: false, lastSync: '' };
+      state.gsheet = { url: DEFAULT_GSHEET_URL, autoSync: true, lastSync: '' };
+      saveState(state);
+    } else if (!state.gsheet.url) {
+      state.gsheet.url = DEFAULT_GSHEET_URL;
+      saveState(state);
     }
   }
 
@@ -1579,7 +1589,8 @@ function doGet() {
         const now = new Date();
         state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         saveState(state);
-        renderAll();
+        ensureGsheetConfig();
+  renderAll();
         updateGsheetStatusUI();
         showToast('Medicijnenlijst opgehaald uit Google Sheet!');
       } else {
@@ -1612,6 +1623,7 @@ function doGet() {
 
   // Controleer elke minuut of het 06:00 uur is geweest
   setInterval(renderDailyForm, 60000);
+  ensureGsheetConfig();
   renderAll();
 </script>
 </body>
