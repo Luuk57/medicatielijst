@@ -1,0 +1,19 @@
+{
+  "name": "L. Wagt Medicatie Beheer",
+  "short_name": "Medicatie",
+  "description": "Persoonlijk medicatiebeheer, dagelijks aftekenformulier, historie, Google Sheets sync, Excel- en PDF-export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#042f2e",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
