@@ -1569,9 +1569,12 @@
     const payload = {
       dayKey: state.currentDayKey,
       meds: state.meds,
+      dailyChecks: state.dailyChecks,
       daily: buildDailyEntries().map(e => {
         const chk = getCheck(e.med.id, e.block);
         return {
+          medId: e.med.id,
+          key: checkKey(e.med.id, e.block),
           name: e.med.name,
           block: e.block,
           time: e.time,
@@ -1582,7 +1585,12 @@
       logs: state.logs
     };
     try {
-      await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
       const now = new Date();
       state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
       saveState(state);
@@ -1593,25 +1601,59 @@
     }
   }
 
-  async function pullFromGoogleSheet() {
+  async function pullFromGoogleSheet(silent = false) {
     ensureGsheetConfig();
     const url = state.gsheet.url || DEFAULT_GSHEET_URL;
     try {
-      const resp = await fetch(url);
+      const cacheBusterUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+      const resp = await fetch(cacheBusterUrl, { cache: 'no-store' });
       const data = await resp.json();
+      let changed = false;
+
       if (data && Array.isArray(data.meds) && data.meds.length > 0) {
         state.meds = data.meds.map(m => ({ ...m, blocks: normalizeMedBlocks(m) }));
-        const now = new Date();
-        state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-        saveState(state);
+        changed = true;
+      }
+
+      if (data && data.dayKey) {
+        const todayKey = getMedDayKey();
+        if (data.dayKey === todayKey) {
+          state.currentDayKey = data.dayKey;
+          if (data.dailyChecks && typeof data.dailyChecks === 'object') {
+            state.dailyChecks = { ...data.dailyChecks };
+            changed = true;
+          } else if (Array.isArray(data.daily)) {
+            const restored = {};
+            data.daily.forEach(item => {
+              if (item && item.taken) {
+                const k = item.key || (item.medId && item.block ? checkKey(item.medId, item.block) : null);
+                if (k) restored[k] = { taken: true, timestamp: item.timestamp || '' };
+              }
+            });
+            state.dailyChecks = restored;
+            changed = true;
+          }
+        }
+      }
+
+      if (data && Array.isArray(data.logs) && data.logs.length > 0) {
+        state.logs = data.logs;
+        changed = true;
+      }
+
+      const now = new Date();
+      state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      saveState(state);
+      updateGsheetStatusUI();
+
+      if (changed) {
         renderAll();
-        updateGsheetStatusUI();
-        showToast('Medicijnenlijst opgehaald uit Google Sheet!');
-      } else {
-        showToast('Geen nieuwe medicijnen gevonden in Sheet.');
+        if (!silent) showToast('Gesynchroniseerd met Google Sheet!');
+      } else if (!silent) {
+        showToast('Geen nieuwe gegevens gevonden in Sheet.');
       }
     } catch (err) {
-      alert('Ophalen mislukt: ' + err.message);
+      if (!silent) alert('Ophalen mislukt (controleer of de Web App toegang heeft voor "Iedereen"): ' + err.message);
     }
   }
 
@@ -1635,9 +1677,20 @@
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
+  // Automatisch ophalen uit Google Sheet bij laden en bij terugkeren op het scherm
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      pullFromGoogleSheet(true);
+    }
+  });
+  window.addEventListener('focus', () => {
+    pullFromGoogleSheet(true);
+  });
+
   // Controleer elke minuut of het 06:00 uur is geweest
   setInterval(renderDailyForm, 60000);
   renderAll();
+  pullFromGoogleSheet(true);
 </script>
 </body>
 </html>
