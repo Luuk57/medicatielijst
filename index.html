@@ -492,6 +492,30 @@
     .view { display: none; }
     .view.active { display: block; }
 
+
+    .block-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .block-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .block-chip input {
+      width: auto;
+      margin: 0;
+    }
+
     .toast {
       position: fixed;
       bottom: 84px;
@@ -756,21 +780,20 @@
       </div>
     </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>Innameblok</label>
-        <select id="medBlock" onchange="autoFillBlockTime()">
-          <option value="Ontbijt">Ontbijt</option>
-          <option value="Lunch">Lunch</option>
-          <option value="Avondeten">Avondeten</option>
-          <option value="Op bed">Op bed</option>
-          <option value="Specifiek tijdstip">Specifiek tijdstip</option>
-        </select>
+    <div class="form-group">
+      <label>Innameblok(ken) — vink één of meer blokken aan</label>
+      <div class="block-checks" id="medBlocksGroup">
+        <label class="block-chip"><input type="checkbox" name="medBlockOpt" value="Ontbijt" onchange="syncTimeFromCheckedBlocks()" /> 🌅 Ontbijt</label>
+        <label class="block-chip"><input type="checkbox" name="medBlockOpt" value="Lunch" onchange="syncTimeFromCheckedBlocks()" /> ☀️ Lunch</label>
+        <label class="block-chip"><input type="checkbox" name="medBlockOpt" value="Avondeten" onchange="syncTimeFromCheckedBlocks()" /> 🍽️ Avondeten</label>
+        <label class="block-chip"><input type="checkbox" name="medBlockOpt" value="Op bed" onchange="syncTimeFromCheckedBlocks()" /> 🌙 Op bed</label>
+        <label class="block-chip"><input type="checkbox" name="medBlockOpt" value="Specifiek tijdstip" onchange="syncTimeFromCheckedBlocks()" /> ⏰ Specifiek tijdstip</label>
       </div>
-      <div class="form-group">
-        <label>Innametijd</label>
-        <input type="time" id="medTime" value="08:00" />
-      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Innametijd (bij 1 blok of specifiek tijdstip; bij meerdere blokken gelden de bloktijden tenzij aangepast)</label>
+      <input type="time" id="medTime" value="08:00" />
     </div>
 
     <div class="form-group">
@@ -820,31 +843,56 @@
     'Op bed': '🌙',
     'Specifiek tijdstip': '⏰'
   };
+  const BLOCK_DEFAULT_TIMES = {
+    'Ontbijt': '08:00',
+    'Lunch': '12:30',
+    'Avondeten': '18:00',
+    'Op bed': '22:30',
+    'Specifiek tijdstip': '14:00'
+  };
 
-  // Standaard medicatielijst van Dhr. L. Wagt
+  // Standaard medicatielijst van Dhr. L. Wagt (met ondersteuning voor meerdere blokken per medicijn)
   const DEFAULT_MEDS = [
-    { id: 'm1', status: 'Actief', name: 'Pantoprazol tablet msr', strength: '40 mg', dose: '1 stuk', block: 'Ontbijt', time: '08:00', notes: '1 x daags bij ontbijt' },
-    { id: 'm2', status: 'Actief', name: 'Bisoprolol tablet', strength: '2,5 mg', dose: '1 stuk', block: 'Ontbijt', time: '08:00', notes: '1 x daags' },
-    { id: 'm3', status: 'Actief', name: 'Amiodaron tablet', strength: '200 mg', dose: '1 stuk', block: 'Ontbijt', time: '08:00', notes: '1 x daags' },
-    { id: 'm4', status: 'Actief', name: 'FLUoxetine capsule', strength: '20 mg', dose: '1 stuk', block: 'Ontbijt', time: '08:00', notes: '1 x daags' },
-    { id: 'm5', status: 'Actief', name: 'Alfacalcidol capsule', strength: '0,25 ug', dose: '2 stuks', block: 'Ontbijt', time: '08:00', notes: '1 x daags 2 stuk (dosisreductie naar 2 tabl/dag)' },
-    { id: 'm6', status: 'Actief', name: 'Sacubitril/valsartan tablet (ochtend)', strength: '24/26 mg', dose: '1 stuk', block: 'Ontbijt', time: '08:00', notes: '2 x daags 1 stuk (ochtenddosering)' },
-    { id: 'm7', status: 'Actief', name: 'Beclometason/formoterol inhpr 120d next (ochtend)', strength: '200/6 ug/do', dose: '2 dosis', block: 'Ontbijt', time: '08:00', notes: '2 x daags 2 dosis (ochtend)' },
-    { id: 'm8', status: 'Actief', name: 'Sevelameer tablet (carbonaat) — Ontbijt', strength: '800 mg', dose: '2 stuks', block: 'Ontbijt', time: '08:00', notes: '3 x daags 2 stuk bij maaltijd' },
-    { id: 'm9', status: 'Actief', name: 'Sevelameer tablet (carbonaat) — Lunch', strength: '800 mg', dose: '2 stuks', block: 'Lunch', time: '12:30', notes: '3 x daags 2 stuk bij maaltijd' },
-    { id: 'm10', status: 'Actief', name: 'Acenocoumarol tablet', strength: '1 mg', dose: 'Volgens schema', block: 'Avondeten', time: '18:00', notes: '1 x daags volgens schema trombosedienst' },
-    { id: 'm11', status: 'Actief', name: 'Sacubitril/valsartan tablet (avond)', strength: '24/26 mg', dose: '1 stuk', block: 'Avondeten', time: '18:00', notes: '2 x daags 1 stuk (avonddosering)' },
-    { id: 'm12', status: 'Actief', name: 'Sevelameer tablet (carbonaat) — Avondeten', strength: '800 mg', dose: '2 stuks', block: 'Avondeten', time: '18:00', notes: 'Zo nodig extra 1 à 2 tabl bij tussendoortjes' },
-    { id: 'm13', status: 'Actief', name: 'Pramipexol tablet (0,088 mg base)', strength: '0,125 mg', dose: '1 stuk', block: 'Op bed', time: '22:30', notes: '1 x daags voor het slapen' },
-    { id: 'm14', status: 'Actief', name: 'Beclometason/formoterol inhpr 120d next (avond)', strength: '200/6 ug/do', dose: '2 dosis', block: 'Op bed', time: '22:30', notes: '2 x daags 2 dosis (avond)' },
-    { id: 'm15', status: 'Actief', name: 'Vitamine C (Dialyse medicatie)', strength: '500 mg', dose: '1 tablet', block: 'Specifiek tijdstip', time: '13:00', notes: 'Dialyse medicatie — 3x/week' },
-    { id: 'm16', status: 'Actief', name: 'Multivit HD (Dialyse medicatie)', strength: 'Standaard', dose: '1 capsule', block: 'Specifiek tijdstip', time: '13:00', notes: 'Dialyse medicatie — 3x/week' },
-    { id: 'm17', status: 'Actief', name: 'Aranesp (Dialyse medicatie)', strength: '30 mcg', dose: '1 injectie', block: 'Specifiek tijdstip', time: '13:00', notes: 'Dialyse medicatie — wekelijks (gewijzigd 19/08/26)' },
-    { id: 'm18', status: 'Actief', name: 'Venofer (Dialyse medicatie)', strength: '100 mg', dose: '1 toediening', block: 'Specifiek tijdstip', time: '13:00', notes: 'Dialyse medicatie — elke twee weken' },
-    { id: 'm19', status: 'Actief', name: 'Macrogol/elektrolyten poeder voor drank', strength: '13,7 g', dose: '1 sachet', block: 'Specifiek tijdstip', time: '14:00', notes: 'Zo nodig (dosering null in overzicht)' }
+    { id: 'm1', status: 'Actief', name: 'Pantoprazol tablet msr', strength: '40 mg', dose: '1 stuk', blocks: ['Ontbijt'], time: '08:00', notes: '1 x daags bij ontbijt' },
+    { id: 'm2', status: 'Actief', name: 'Bisoprolol tablet', strength: '2,5 mg', dose: '1 stuk', blocks: ['Ontbijt'], time: '08:00', notes: '1 x daags' },
+    { id: 'm3', status: 'Actief', name: 'Amiodaron tablet', strength: '200 mg', dose: '1 stuk', blocks: ['Ontbijt'], time: '08:00', notes: '1 x daags' },
+    { id: 'm4', status: 'Actief', name: 'FLUoxetine capsule', strength: '20 mg', dose: '1 stuk', blocks: ['Ontbijt'], time: '08:00', notes: '1 x daags' },
+    { id: 'm5', status: 'Actief', name: 'Alfacalcidol capsule', strength: '0,25 ug', dose: '2 stuks', blocks: ['Ontbijt'], time: '08:00', notes: '1 x daags 2 stuk (dosisreductie naar 2 tabl/dag)' },
+    { id: 'm6', status: 'Actief', name: 'Sacubitril/valsartan tablet', strength: '24/26 mg', dose: '1 stuk', blocks: ['Ontbijt', 'Avondeten'], time: '08:00', notes: '2 x daags 1 stuk (ochtend en avond)' },
+    { id: 'm7', status: 'Actief', name: 'Beclometason/formoterol inhpr 120d next', strength: '200/6 ug/do', dose: '2 dosis', blocks: ['Ontbijt', 'Op bed'], time: '08:00', notes: '2 x daags 2 dosis (ochtend en avond)' },
+    { id: 'm8', status: 'Actief', name: 'Sevelameer tablet (carbonaat)', strength: '800 mg', dose: '2 stuks', blocks: ['Ontbijt', 'Lunch', 'Avondeten'], time: '08:00', notes: 'Bij maaltijden (zo nodig extra 1 à 2 tabl bij tussendoortjes)' },
+    { id: 'm10', status: 'Actief', name: 'Acenocoumarol tablet', strength: '1 mg', dose: 'Volgens schema', blocks: ['Avondeten'], time: '18:00', notes: '1 x daags volgens schema trombosedienst' },
+    { id: 'm13', status: 'Actief', name: 'Pramipexol tablet (0,088 mg base)', strength: '0,125 mg', dose: '1 stuk', blocks: ['Op bed'], time: '22:30', notes: '1 x daags voor het slapen' },
+    { id: 'm15', status: 'Actief', name: 'Vitamine C (Dialyse medicatie)', strength: '500 mg', dose: '1 tablet', blocks: ['Specifiek tijdstip'], time: '13:00', notes: 'Dialyse medicatie — 3x/week' },
+    { id: 'm16', status: 'Actief', name: 'Multivit HD (Dialyse medicatie)', strength: 'Standaard', dose: '1 capsule', blocks: ['Specifiek tijdstip'], time: '13:00', notes: 'Dialyse medicatie — 3x/week' },
+    { id: 'm17', status: 'Actief', name: 'Aranesp (Dialyse medicatie)', strength: '30 mcg', dose: '1 injectie', blocks: ['Specifiek tijdstip'], time: '13:00', notes: 'Dialyse medicatie — wekelijks (gewijzigd 19/08/26)' },
+    { id: 'm18', status: 'Actief', name: 'Venofer (Dialyse medicatie)', strength: '100 mg', dose: '1 toediening', blocks: ['Specifiek tijdstip'], time: '13:00', notes: 'Dialyse medicatie — elke twee weken' },
+    { id: 'm19', status: 'Actief', name: 'Macrogol/elektrolyten poeder voor drank', strength: '13,7 g', dose: '1 sachet', blocks: ['Specifiek tijdstip'], time: '14:00', notes: 'Zo nodig (dosering null in overzicht)' }
   ];
 
-  // Bepaal de huidige "medicatiedag" die loopt van 06:00 uur tot volgende ochtend 05:59 uur
+  function normalizeMedBlocks(m) {
+    let arr = Array.isArray(m.blocks) && m.blocks.length > 0
+      ? m.blocks
+      : (m.block ? String(m.block).split('+').map(s => s.trim()) : ['Ontbijt']);
+    arr = arr.filter(b => BLOCK_ORDER.includes(b));
+    return arr.length > 0 ? arr : ['Ontbijt'];
+  }
+
+  function getTimeForBlock(med, block) {
+    const blocks = normalizeMedBlocks(med);
+    if (blocks.length === 1 && med.time) return med.time;
+    if (block === 'Specifiek tijdstip' && med.time) return med.time;
+    return BLOCK_DEFAULT_TIMES[block] || med.time || '08:00';
+  }
+
+  function checkKey(medId, block) {
+    return `${medId}__${block}`;
+  }
+
+  function getCheck(medId, block) {
+    return state.dailyChecks[checkKey(medId, block)] || state.dailyChecks[medId] || null;
+  }
+
   function getMedDayKey(dateObj = new Date()) {
     const d = new Date(dateObj);
     if (d.getHours() < 6) {
@@ -868,13 +916,18 @@
       const initial = {
         meds: DEFAULT_MEDS,
         currentDayKey: getMedDayKey(),
-        dailyChecks: {}, // { medId: { taken: true, timestamp: '08:12' } }
-        logs: []
+        dailyChecks: {},
+        logs: [],
+        gsheet: { url: "https://script.google.com/macros/s/AKfycbzF926KWwZL5CoUp0qmo4SvZt2KNvmLLUcT5QiNoADjjuYN1Ru_WpBg0ZAKI-AykNlNFg/exec", autoSync: true, lastSync: '' }
       };
       saveState(initial);
       return initial;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    parsed.meds = (parsed.meds || DEFAULT_MEDS).map(m => ({ ...m, blocks: normalizeMedBlocks(m) }));
+    parsed.dailyChecks = parsed.dailyChecks || {};
+    parsed.logs = parsed.logs || [];
+    return parsed;
   }
 
   function saveState(st) {
@@ -883,21 +936,33 @@
 
   let state = loadState();
 
-  // Automatische 06:00 uur controle en archivering
+  function buildDailyEntries() {
+    const entries = [];
+    state.meds.filter(m => m.status === 'Actief').forEach(m => {
+      normalizeMedBlocks(m).forEach(block => {
+        entries.push({
+          med: m,
+          block,
+          time: getTimeForBlock(m, block),
+          key: checkKey(m.id, block)
+        });
+      });
+    });
+    return entries;
+  }
+
   function checkSixAmRollover() {
     const todayKey = getMedDayKey();
     if (state.currentDayKey !== todayKey) {
-      // Sla de oude dag automatisch op in het logboek voordat het formulier leeggemaakt wordt
-      const activeMeds = state.meds.filter(m => m.status === 'Actief');
-      const newLogs = activeMeds.map(m => {
-        const chk = state.dailyChecks[m.id];
+      const newLogs = buildDailyEntries().map(e => {
+        const chk = getCheck(e.med.id, e.block);
         return {
           dayKey: state.currentDayKey,
           dayLabel: formatDutchDate(state.currentDayKey),
-          block: m.block,
-          time: m.time,
-          name: `${m.name} (${m.strength})`,
-          dose: m.dose,
+          block: e.block,
+          time: e.time,
+          name: `${e.med.name} (${e.med.strength})`,
+          dose: e.med.dose,
           taken: chk && chk.taken ? 'Ja' : 'Nee',
           timestamp: chk && chk.timestamp ? chk.timestamp : '-'
         };
@@ -921,35 +986,35 @@
   }
 
   function archiveTodaySnapshot(silent = false) {
-    const activeMeds = state.meds.filter(m => m.status === 'Actief');
-    const newLogs = activeMeds.map(m => {
-      const chk = state.dailyChecks[m.id];
+    const newLogs = buildDailyEntries().map(e => {
+      const chk = getCheck(e.med.id, e.block);
       return {
         dayKey: state.currentDayKey,
         dayLabel: formatDutchDate(state.currentDayKey),
-        block: m.block,
-        time: m.time,
-        name: `${m.name} (${m.strength})`,
-        dose: m.dose,
+        block: e.block,
+        time: e.time,
+        name: `${e.med.name} (${e.med.strength})`,
+        dose: e.med.dose,
         taken: chk && chk.taken ? 'Ja' : 'Nee',
         timestamp: chk && chk.timestamp ? chk.timestamp : '-'
       };
     });
-    // Verwijder eventuele eerdere snapshot van dezelfde dagKey om dubbele logregels te voorkomen
     state.logs = [...newLogs, ...state.logs.filter(l => l.dayKey !== state.currentDayKey)];
     saveState(state);
     renderLogTable();
     if (!silent) showToast('Dagoverzicht opgeslagen in Logboek!');
   }
 
-  function toggleMedTaken(medId) {
-    const cur = state.dailyChecks[medId];
+  function toggleMedTaken(medId, block) {
+    const k = checkKey(medId, block);
+    const cur = getCheck(medId, block);
     if (cur && cur.taken) {
+      delete state.dailyChecks[k];
       delete state.dailyChecks[medId];
     } else {
       const now = new Date();
       const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      state.dailyChecks[medId] = { taken: true, timestamp: ts };
+      state.dailyChecks[k] = { taken: true, timestamp: ts };
     }
     saveState(state);
     renderDailyForm();
@@ -958,9 +1023,9 @@
 
   function renderDailyForm() {
     checkSixAmRollover();
-    const activeMeds = state.meds.filter(m => m.status === 'Actief');
-    const takenCount = activeMeds.filter(m => state.dailyChecks[m.id]?.taken).length;
-    const totalCount = activeMeds.length;
+    const entries = buildDailyEntries();
+    const takenCount = entries.filter(e => getCheck(e.med.id, e.block)?.taken).length;
+    const totalCount = entries.length;
     const remCount = totalCount - takenCount;
     const pct = totalCount > 0 ? Math.round((takenCount / totalCount) * 100) : 0;
 
@@ -978,28 +1043,33 @@
     container.innerHTML = '';
 
     BLOCK_ORDER.forEach(block => {
-      const medsInBlock = activeMeds
-        .filter(m => m.block === block)
+      const itemsInBlock = entries
+        .filter(e => e.block === block)
         .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
-      if (medsInBlock.length === 0) return;
+      if (itemsInBlock.length === 0) return;
 
-      const blockTaken = medsInBlock.filter(m => state.dailyChecks[m.id]?.taken).length;
+      const blockTaken = itemsInBlock.filter(e => getCheck(e.med.id, e.block)?.taken).length;
       const card = document.createElement('div');
       card.className = 'block-card';
 
-      let rowsHtml = medsInBlock.map(m => {
-        const chk = state.dailyChecks[m.id];
+      let rowsHtml = itemsInBlock.map(e => {
+        const m = e.med;
+        const chk = getCheck(m.id, block);
         const isTaken = Boolean(chk && chk.taken);
+        const multiTag = normalizeMedBlocks(m).length > 1
+          ? `<span class="pill-tag">${normalizeMedBlocks(m).map(b => escapeHtml(b)).join(' · ')}</span>`
+          : '';
         return `
-          <div class="med-row ${isTaken ? 'taken' : ''}" onclick="toggleMedTaken('${m.id}')">
+          <div class="med-row ${isTaken ? 'taken' : ''}" onclick="toggleMedTaken('${m.id}', '${block}')">
             <div class="check-box">${isTaken ? '✓' : ''}</div>
             <div class="med-info">
               <div class="med-name">${escapeHtml(m.name)}</div>
               <div class="med-meta">
                 <span class="pill-tag">${escapeHtml(m.strength)}</span>
                 <span class="pill-tag">Inname: ${escapeHtml(m.dose)}</span>
-                <span>⏰ ${escapeHtml(m.time)}</span>
+                ${multiTag}
+                <span>⏰ ${escapeHtml(e.time)}</span>
                 ${m.notes ? `<span>• ${escapeHtml(m.notes)}</span>` : ''}
               </div>
             </div>
@@ -1011,7 +1081,7 @@
       card.innerHTML = `
         <div class="block-header">
           <div class="block-title">${BLOCK_ICONS[block] || '💊'} ${block}</div>
-          <div class="block-badge">${blockTaken} / ${medsInBlock.length} ingenomen</div>
+          <div class="block-badge">${blockTaken} / ${itemsInBlock.length} ingenomen</div>
         </div>
         <div>${rowsHtml}</div>
       `;
@@ -1034,10 +1104,11 @@
     const container = document.getElementById('manageListContainer');
 
     const filtered = state.meds.filter(m => {
+      const blocks = normalizeMedBlocks(m);
       const matchesStatus = statusFilter === 'all' || m.status === statusFilter;
       const matchesQuery = !query ||
         m.name.toLowerCase().includes(query) ||
-        m.block.toLowerCase().includes(query) ||
+        blocks.join(' ').toLowerCase().includes(query) ||
         (m.notes || '').toLowerCase().includes(query);
       return matchesStatus && matchesQuery;
     });
@@ -1049,6 +1120,8 @@
 
     container.innerHTML = filtered.map(m => {
       const isInactive = m.status === 'Niet actief';
+      const blocks = normalizeMedBlocks(m);
+      const blockSummary = blocks.map(b => `${b} (${getTimeForBlock(m, b)})`).join(' · ');
       return `
         <div class="manage-item ${isInactive ? 'inactive' : ''}">
           <div style="flex:1;min-width:220px;">
@@ -1056,7 +1129,7 @@
             <div class="strike-target" style="font-size:0.83rem;color:var(--muted);margin-top:4px;">
               <strong>Medicijn:</strong> ${escapeHtml(m.strength)} &nbsp;|&nbsp;
               <strong>Inname:</strong> ${escapeHtml(m.dose)} &nbsp;|&nbsp;
-              <strong>Blok:</strong> ${escapeHtml(m.block)} (${escapeHtml(m.time)})
+              <strong>Blok(ken):</strong> ${escapeHtml(blockSummary)}
             </div>
             ${m.notes ? `<div class="strike-target" style="font-size:0.8rem;color:#475569;margin-top:3px;">📝 ${escapeHtml(m.notes)}</div>` : ''}
           </div>
@@ -1090,6 +1163,25 @@
     `).join('');
   }
 
+  function setCheckedBlocks(blocks) {
+    const set = new Set(blocks);
+    document.querySelectorAll('input[name="medBlockOpt"]').forEach(cb => {
+      cb.checked = set.has(cb.value);
+    });
+  }
+
+  function getCheckedBlocks() {
+    const checked = Array.from(document.querySelectorAll('input[name="medBlockOpt"]:checked')).map(cb => cb.value);
+    return checked.length > 0 ? checked : ['Ontbijt'];
+  }
+
+  function syncTimeFromCheckedBlocks() {
+    const checked = getCheckedBlocks();
+    if (checked.length === 1) {
+      document.getElementById('medTime').value = BLOCK_DEFAULT_TIMES[checked[0]] || '08:00';
+    }
+  }
+
   function openMedModal(medId = null) {
     const modal = document.getElementById('medModal');
     const delBtn = document.getElementById('deleteMedBtn');
@@ -1102,7 +1194,7 @@
       document.getElementById('medName').value = m.name;
       document.getElementById('medStrength').value = m.strength;
       document.getElementById('medDose').value = m.dose;
-      document.getElementById('medBlock').value = m.block;
+      setCheckedBlocks(normalizeMedBlocks(m));
       document.getElementById('medTime').value = m.time || '08:00';
       document.getElementById('medNotes').value = m.notes || '';
       delBtn.style.display = 'inline-flex';
@@ -1113,7 +1205,7 @@
       document.getElementById('medName').value = '';
       document.getElementById('medStrength').value = '';
       document.getElementById('medDose').value = '1 stuk';
-      document.getElementById('medBlock').value = 'Ontbijt';
+      setCheckedBlocks(['Ontbijt']);
       document.getElementById('medTime').value = '08:00';
       document.getElementById('medNotes').value = '';
       delBtn.style.display = 'none';
@@ -1125,20 +1217,6 @@
     document.getElementById('medModal').classList.remove('open');
   }
 
-  function autoFillBlockTime() {
-    const block = document.getElementById('medBlock').value;
-    const defaults = {
-      'Ontbijt': '08:00',
-      'Lunch': '12:30',
-      'Avondeten': '18:00',
-      'Op bed': '22:30',
-      'Specifiek tijdstip': '14:00'
-    };
-    if (defaults[block]) {
-      document.getElementById('medTime').value = defaults[block];
-    }
-  }
-
   function saveMedModal() {
     const id = document.getElementById('editMedId').value;
     const name = document.getElementById('medName').value.trim();
@@ -1146,14 +1224,16 @@
       alert('Vul een medicijnnaam in.');
       return;
     }
+    const blocks = getCheckedBlocks();
     const obj = {
       id: id || ('m_' + Date.now()),
       status: document.getElementById('medStatus').value,
       name,
       strength: document.getElementById('medStrength').value.trim() || '-',
       dose: document.getElementById('medDose').value.trim() || '-',
-      block: document.getElementById('medBlock').value,
-      time: document.getElementById('medTime').value || '08:00',
+      blocks,
+      block: blocks[0],
+      time: document.getElementById('medTime').value || BLOCK_DEFAULT_TIMES[blocks[0]] || '08:00',
       notes: document.getElementById('medNotes').value.trim()
     };
 
@@ -1175,7 +1255,9 @@
     if (!id) return;
     if (!confirm('Weet je zeker dat je dit medicijn definitief wilt verwijderen? (Tip: je kunt hem ook op "Niet actief" zetten zodat hij doorgestreept blijft staan.)')) return;
     state.meds = state.meds.filter(m => m.id !== id);
-    delete state.dailyChecks[id];
+    Object.keys(state.dailyChecks).forEach(k => {
+      if (k === id || k.startsWith(id + '__')) delete state.dailyChecks[k];
+    });
     saveState(state);
     closeMedModal();
     renderAll();
@@ -1191,32 +1273,34 @@
     const wb = XLSX.utils.book_new();
     const dateStamp = state.currentDayKey;
 
-    const buildMedsRows = (list) => list.map(m => ({
-      'Status': m.status,
-      'Medicijnnaam': m.name,
-      'Dosering Medicijn': m.strength,
-      'Dosering Inname': m.dose,
-      'Innameblok': m.block,
-      'Innametijd': m.time,
-      'Opmerkingen': m.notes || ''
-    }));
+    const buildMedsRows = (list) => list.map(m => {
+      const blocks = normalizeMedBlocks(m);
+      return {
+        'Status': m.status,
+        'Medicijnnaam': m.name,
+        'Dosering Medicijn': m.strength,
+        'Dosering Inname': m.dose,
+        'Innameblok(ken)': blocks.join(' + '),
+        'Innametijd': blocks.map(b => `${b} ${getTimeForBlock(m, b)}`).join(', '),
+        'Opmerkingen': m.notes || ''
+      };
+    });
 
-    const buildDailyRows = () => state.meds
-      .filter(m => m.status === 'Actief')
-      .map(m => {
-        const chk = state.dailyChecks[m.id];
-        return {
-          'Datum': formatDutchDate(state.currentDayKey),
-          'Innameblok': m.block,
-          'Tijdstip': m.time,
-          'Medicijnnaam': m.name,
-          'Dosering Medicijn': m.strength,
-          'Dosering Inname': m.dose,
-          'Ingenomen': chk && chk.taken ? 'Ja' : 'Nee',
-          'Tijdstempel Inname': chk && chk.timestamp ? chk.timestamp : '',
-          'Opmerkingen': m.notes || ''
-        };
-      });
+    const buildDailyRows = () => buildDailyEntries().map(e => {
+      const m = e.med;
+      const chk = getCheck(m.id, e.block);
+      return {
+        'Datum': formatDutchDate(state.currentDayKey),
+        'Innameblok': e.block,
+        'Tijdstip': e.time,
+        'Medicijnnaam': m.name,
+        'Dosering Medicijn': m.strength,
+        'Dosering Inname': m.dose,
+        'Ingenomen': chk && chk.taken ? 'Ja' : 'Nee',
+        'Tijdstempel Inname': chk && chk.timestamp ? chk.timestamp : '',
+        'Opmerkingen': m.notes || ''
+      };
+    });
 
     const buildLogRows = () => state.logs.map(l => ({
       'Dagdatum': l.dayLabel,
@@ -1286,19 +1370,18 @@
 
       doc.autoTable({
         startY: 32,
-        head: [['Status', 'Medicijn', 'Sterkte', 'Inname', 'Blok / Tijd', 'Opmerkingen']],
+        head: [['Status', 'Medicijn', 'Sterkte', 'Inname', 'Blok(ken)', 'Opmerkingen']],
         body: list.map(m => [
           m.status,
           m.name,
           m.strength,
           m.dose,
-          `${m.block} (${m.time})`,
+          normalizeMedBlocks(m).join(' + '),
           m.notes || ''
         ]),
         styles: { fontSize: 8.5, cellPadding: 2.5 },
         headStyles: { fillColor: [15, 118, 110] },
         didDrawCell: (data) => {
-          // Trek een doorhaal-lijn over gehele rij als status 'Niet actief' is
           if (data.section === 'body' && data.row.raw[0] === 'Niet actief') {
             doc.setDrawColor(100, 116, 139);
             doc.setLineWidth(0.35);
@@ -1309,16 +1392,16 @@
       });
       doc.save(mode === 'actief' ? `Medicatiepaspoort_${dateStamp}.pdf` : `Medicijnenlijst_Volledig_${dateStamp}.pdf`);
     } else if (mode === 'dagformulier') {
-      const activeList = state.meds.filter(m => m.status === 'Actief');
       addHeader('Dagelijks Medicatie Aftekenformulier — Dhr. L. Wagt', `Datum: ${niceDate}`);
       doc.autoTable({
         startY: 32,
         head: [['Blok', 'Tijd', 'Medicijn', 'Dosering', 'Inname', 'Ingenomen', 'Tijdstip']],
-        body: activeList.map(m => {
-          const chk = state.dailyChecks[m.id];
+        body: buildDailyEntries().map(e => {
+          const m = e.med;
+          const chk = getCheck(m.id, e.block);
           return [
-            m.block,
-            m.time,
+            e.block,
+            e.time,
             m.name,
             m.strength,
             m.dose,
@@ -1348,9 +1431,10 @@
       doc.autoTable({
         startY: 37,
         head: [['Blok', 'Tijd', 'Medicijn', 'Sterkte', 'Inname', 'Status']],
-        body: state.meds.filter(m => m.status === 'Actief').map(m => {
-          const chk = state.dailyChecks[m.id];
-          return [m.block, m.time, m.name, m.strength, m.dose, chk && chk.taken ? `Ingenomen (${chk.timestamp})` : 'Open'];
+        body: buildDailyEntries().map(e => {
+          const m = e.med;
+          const chk = getCheck(m.id, e.block);
+          return [e.block, e.time, m.name, m.strength, m.dose, chk && chk.taken ? `Ingenomen (${chk.timestamp})` : 'Open'];
         }),
         styles: { fontSize: 8, cellPadding: 2 },
         headStyles: { fillColor: [15, 118, 110] }
@@ -1361,8 +1445,8 @@
       doc.text('2. Volledige Medicijnenlijst (incl. Niet actief)', 14, nextY);
       doc.autoTable({
         startY: nextY + 3,
-        head: [['Status', 'Medicijn', 'Sterkte', 'Inname', 'Blok', 'Opmerkingen']],
-        body: state.meds.map(m => [m.status, m.name, m.strength, m.dose, `${m.block} (${m.time})`, m.notes || '']),
+        head: [['Status', 'Medicijn', 'Sterkte', 'Inname', 'Blok(ken)', 'Opmerkingen']],
+        body: state.meds.map(m => [m.status, m.name, m.strength, m.dose, normalizeMedBlocks(m).join(' + '), m.notes || '']),
         styles: { fontSize: 8, cellPadding: 2 },
         headStyles: { fillColor: [4, 47, 46] }
       });
@@ -1390,6 +1474,7 @@
       try {
         const parsed = JSON.parse(e.target.result);
         if (parsed && Array.isArray(parsed.meds)) {
+          parsed.meds = parsed.meds.map(m => ({ ...m, blocks: normalizeMedBlocks(m) }));
           state = parsed;
           saveState(state);
           renderAll();
@@ -1433,8 +1518,6 @@
     updateGsheetStatusUI();
   }
 
-
-  // ================= GOOGLE SHEETS KOPPELING =================
   const DEFAULT_GSHEET_URL = "https://script.google.com/macros/s/AKfycbzF926KWwZL5CoUp0qmo4SvZt2KNvmLLUcT5QiNoADjjuYN1Ru_WpBg0ZAKI-AykNlNFg/exec";
   function ensureGsheetConfig() {
     if (!state.gsheet) {
@@ -1450,16 +1533,12 @@
     ensureGsheetConfig();
     const el = document.getElementById('gsheetStatusText');
     if (!el) return;
-    if (state.gsheet.url) {
-      el.innerHTML = `Gekoppeld met Web App.<br/><small>Laatste sync: ${escapeHtml(state.gsheet.lastSync || 'nog niet uitgevoerd')}</small>`;
-    } else {
-      el.textContent = 'Nog geen Web App URL gekoppeld. Je data staat lokaal op dit apparaat en kan altijd als Excel (.xlsx) of PDF worden opgeslagen.';
-    }
+    el.innerHTML = `Gekoppeld met Web App.<br/><small>Laatste sync: ${escapeHtml(state.gsheet.lastSync || 'nog niet uitgevoerd')}</small>`;
   }
 
   function openGsheetModal() {
     ensureGsheetConfig();
-    document.getElementById('gsheetUrlInput').value = state.gsheet.url || '';
+    document.getElementById('gsheetUrlInput').value = state.gsheet.url || DEFAULT_GSHEET_URL;
     document.getElementById('gsheetAutoSync').checked = Boolean(state.gsheet.autoSync);
     document.getElementById('gsheetModal').classList.add('open');
   }
@@ -1470,7 +1549,7 @@
 
   function saveGsheetSettings() {
     ensureGsheetConfig();
-    state.gsheet.url = document.getElementById('gsheetUrlInput').value.trim();
+    state.gsheet.url = document.getElementById('gsheetUrlInput').value.trim() || DEFAULT_GSHEET_URL;
     state.gsheet.autoSync = document.getElementById('gsheetAutoSync').checked;
     saveState(state);
     updateGsheetStatusUI();
@@ -1479,99 +1558,31 @@
   }
 
   function copyAppsScriptHelper() {
-    const code = `function doPost(e) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const data = JSON.parse(e.postData.contents);
-  const medSheet = ss.getSheetByName('Medicijnenlijst');
-  const dagSheet = ss.getSheetByName('Dagformulier');
-  const logSheet = ss.getSheetByName('Inname Logboek');
-
-  if (medSheet && Array.isArray(data.meds)) {
-    if (medSheet.getLastRow() >= 4) {
-      medSheet.getRange(4, 2, Math.max(medSheet.getLastRow() - 3, 20), 7).clearContent();
-    }
-    const rows = data.meds.map(m => [m.status, m.name, m.strength, m.dose, m.block, m.time, m.notes || '']);
-    if (rows.length > 0) {
-      medSheet.getRange(4, 2, rows.length, 7).setValues(rows);
-    }
-  }
-
-  if (dagSheet && Array.isArray(data.daily)) {
-    const startRij = 9;
-    const maxR = Math.max(dagSheet.getLastRow() - startRij + 1, data.daily.length);
-    if (maxR > 0) {
-      dagSheet.getRange(startRij, 2, maxR, 1).uncheck();
-      dagSheet.getRange(startRij, 8, maxR, 1).clearContent();
-    }
-    data.daily.forEach((item, idx) => {
-      const r = startRij + idx;
-      dagSheet.getRange(r, 2).setValue(Boolean(item.taken));
-      if (item.timestamp) dagSheet.getRange(r, 8).setValue(item.timestamp);
-    });
-  }
-
-  if (logSheet && Array.isArray(data.logs) && data.logs.length > 0) {
-    const topLogs = data.logs.slice(0, 50).map(l => [l.dayLabel, l.time, l.block, l.name, l.dose, l.taken, l.timestamp]);
-    logSheet.insertRowsBefore(2, topLogs.length);
-    logSheet.getRange(2, 1, topLogs.length, 7).setValues(topLogs);
-  }
-
-  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
-}
-
-function doGet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const medSheet = ss.getSheetByName('Medicijnenlijst');
-  const meds = [];
-  if (medSheet && medSheet.getLastRow() >= 4) {
-    const vals = medSheet.getRange(4, 2, medSheet.getLastRow() - 3, 7).getValues();
-    vals.forEach((r, i) => {
-      if (r[1]) {
-        meds.push({
-          id: 'gs_' + (i + 1),
-          status: r[0] === 'Niet actief' ? 'Niet actief' : 'Actief',
-          name: String(r[1]),
-          strength: String(r[2] || '-'),
-          dose: String(r[3] || '-'),
-          block: String(r[4] || 'Ontbijt'),
-          time: String(r[5] || '08:00'),
-          notes: String(r[6] || '')
-        });
-      }
-    });
-  }
-  return ContentService.createTextOutput(JSON.stringify({ meds })).setMimeType(ContentService.MimeType.JSON);
-}`;
+    const code = `function doPost(e) { const ss = SpreadsheetApp.getActiveSpreadsheet(); const data = JSON.parse(e.postData.contents); const medSheet = ss.getSheetByName('Medicijnenlijst'); const dagSheet = ss.getSheetByName('Dagformulier'); const logSheet = ss.getSheetByName('Inname Logboek'); if (medSheet && Array.isArray(data.meds)) { if (medSheet.getLastRow() >= 4) medSheet.getRange(4, 2, Math.max(medSheet.getLastRow() - 3, 25), 7).clearContent(); const rows = data.meds.map(m => [m.status, m.name, m.strength, m.dose, (m.blocks || [m.block]).join(' + '), m.time, m.notes || '']); if (rows.length > 0) medSheet.getRange(4, 2, rows.length, 7).setValues(rows); } if (dagSheet && Array.isArray(data.daily)) { const startRij = 9; const maxR = Math.max(dagSheet.getLastRow() - startRij + 1, data.daily.length); if (maxR > 0) { dagSheet.getRange(startRij, 2, maxR, 1).uncheck(); dagSheet.getRange(startRij, 8, maxR, 1).clearContent(); } data.daily.forEach((item, idx) => { const r = startRij + idx; dagSheet.getRange(r, 2).setValue(Boolean(item.taken)); if (item.timestamp) dagSheet.getRange(r, 8).setValue(item.timestamp); }); } if (logSheet && Array.isArray(data.logs) && data.logs.length > 0) { const topLogs = data.logs.slice(0, 50).map(l => [l.dayLabel, l.time, l.block, l.name, l.dose, l.taken, l.timestamp]); logSheet.insertRowsBefore(2, topLogs.length); logSheet.getRange(2, 1, topLogs.length, 7).setValues(topLogs); } return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON); } function doGet() { const ss = SpreadsheetApp.getActiveSpreadsheet(); const medSheet = ss.getSheetByName('Medicijnenlijst'); const meds = []; if (medSheet && medSheet.getLastRow() >= 4) { const vals = medSheet.getRange(4, 2, medSheet.getLastRow() - 3, 7).getValues(); vals.forEach((r, i) => { if (r[1]) { const bl = String(r[4] || 'Ontbijt').split('+').map(s => s.trim()).filter(Boolean); meds.push({ id: 'gs_' + (i + 1), status: r[0] === 'Niet actief' ? 'Niet actief' : 'Actief', name: String(r[1]), strength: String(r[2] || '-'), dose: String(r[3] || '-'), blocks: bl, block: bl[0] || 'Ontbijt', time: String(r[5] || '08:00'), notes: String(r[6] || '') }); } }); } return ContentService.createTextOutput(JSON.stringify({ meds })).setMimeType(ContentService.MimeType.JSON); }`;
     navigator.clipboard?.writeText(code);
-    showToast('Apps Script code gekopieerd naar klembord!');
+    showToast('Apps Script code gekopieerd!');
   }
 
   async function syncToGoogleSheet(silent = false) {
     ensureGsheetConfig();
-    if (!state.gsheet.url) {
-      if (!silent) openGsheetModal();
-      return;
-    }
-    const activeMeds = state.meds.filter(m => m.status === 'Actief');
+    const url = state.gsheet.url || DEFAULT_GSHEET_URL;
     const payload = {
       dayKey: state.currentDayKey,
       meds: state.meds,
-      daily: activeMeds.map(m => ({
-        name: m.name,
-        block: m.block,
-        time: m.time,
-        taken: Boolean(state.dailyChecks[m.id]?.taken),
-        timestamp: state.dailyChecks[m.id]?.timestamp || ''
-      })),
+      daily: buildDailyEntries().map(e => {
+        const chk = getCheck(e.med.id, e.block);
+        return {
+          name: e.med.name,
+          block: e.block,
+          time: e.time,
+          taken: Boolean(chk && chk.taken),
+          timestamp: chk && chk.timestamp ? chk.timestamp : ''
+        };
+      }),
       logs: state.logs
     };
     try {
-      await fetch(state.gsheet.url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
+      await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
       const now = new Date();
       state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
       saveState(state);
@@ -1584,15 +1595,12 @@ function doGet() {
 
   async function pullFromGoogleSheet() {
     ensureGsheetConfig();
-    if (!state.gsheet.url) {
-      openGsheetModal();
-      return;
-    }
+    const url = state.gsheet.url || DEFAULT_GSHEET_URL;
     try {
-      const resp = await fetch(state.gsheet.url);
+      const resp = await fetch(url);
       const data = await resp.json();
       if (data && Array.isArray(data.meds) && data.meds.length > 0) {
-        state.meds = data.meds;
+        state.meds = data.meds.map(m => ({ ...m, blocks: normalizeMedBlocks(m) }));
         const now = new Date();
         state.gsheet.lastSync = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         saveState(state);
@@ -1603,7 +1611,7 @@ function doGet() {
         showToast('Geen nieuwe medicijnen gevonden in Sheet.');
       }
     } catch (err) {
-      alert('Ophalen mislukt (controleer of de Web App toegang heeft voor "Iedereen"): ' + err.message);
+      alert('Ophalen mislukt: ' + err.message);
     }
   }
 
